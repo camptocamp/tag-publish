@@ -46,9 +46,9 @@ validation = ["jsonschema-validator-new"]
 prospector = { version = "1.19.1", extras = ["with_bandit", "with_mypy", "with_pyroma", "with_ruff"] }
 prospector-profile-duplicated = "1.12.0"
 prospector-profile-utils = "1.27.0"
-types-requests = "2.33.0.20260712"
-types-pyyaml = "6.0.12.20260724"
-pytest = "9.1.1"
+types-requests = "2.33.0.20261030"
+types-pyyaml = "6.0.12.20261122"
+pytest = "9.2.0"
 ruff = "0.15.21"
 pylint = "4.0.9"
 
@@ -119,7 +119,7 @@ tag-publish-new = "tag_publish.new:main"
 
 [build-system]
 requires = [
-    "poetry-core==2.4.0",
-    "poetry-dynamic-versioning[plugin]==1.10.0",
+    "poetry-core==2.5.0",
+    "poetry-dynamic-versioning[plugin]==1.10.1",
 ]
 build-backend = "poetry.core.masonry.api"
