@@ -4,6 +4,7 @@ import datetime
 import json
 import os
 import re
+import shutil
 import subprocess  # nosec
 import sys
 import tempfile
@@ -35,6 +36,64 @@ def uses_poetry_build(build_requires: Sequence[str]) -> bool:
         if name in ("poetry", "poetry-core", "poetry-dynamic-versioning"):
             return True
     return False
+
+
+def poetry_interpreter() -> str | None:
+    """
+    Get the Python interpreter that will be used by the `poetry` command.
+
+    Poetry application plugins (like `poetry-plugin-tweak-dependencies-version`) are
+    loaded from the entry points of the environment of the `poetry` executable, so the
+    build requirements must be installed in that environment, and not in the one of the
+    `pip` command found on the PATH, which can be a completely different Python.
+
+    Returns
+    -------
+        The path of the interpreter of the `poetry` command, or None if it cannot be found
+    """
+    poetry_binary = shutil.which("poetry")
+    if poetry_binary is None:
+        return None
+    try:
+        with Path(poetry_binary).open(encoding="utf-8", errors="replace") as poetry_file:
+            shebang = poetry_file.readline().strip()
+    except OSError:
+        return None
+    if not shebang.startswith("#!"):
+        return None
+    shebang_args = shebang[2:].split()
+    if not shebang_args:
+        return None
+    if shebang_args[0].endswith("/env"):
+        # `#!/usr/bin/env python3`, resolve the interpreter the same way the OS will do
+        return shutil.which(shebang_args[-1])
+    return shebang_args[0]
+
+
+def install_build_requires(interpreter: str | None, build_requires: Sequence[str]) -> None:
+    """
+    Install the build requirements in the environment used to build the package.
+
+    Arguments:
+        interpreter: The interpreter of the environment where the build will be done,
+            `poetry` interpreter when the package is built with the Poetry CLI, None to use
+            the `pip` command of the PATH (the historical behavior)
+        build_requires: The `build-system.requires` from the pyproject.toml file
+    """
+    if interpreter is None:
+        subprocess.run(["pip", "install", *build_requires], check=True)
+        return
+
+    if subprocess.run([interpreter, "-c", "import pip"], check=False).returncode == 0:
+        subprocess.run([interpreter, "-m", "pip", "install", *build_requires], check=True)
+        return
+
+    # The venvs created by uv don't embed pip
+    uv_binary = shutil.which("uv")
+    if uv_binary is None:
+        msg = f"No pip in the environment of {interpreter} and no uv on the PATH, cannot install the build requirements"
+        raise RuntimeError(msg)
+    subprocess.run([uv_binary, "pip", "install", "--python", interpreter, *build_requires], check=True)
 
 
 def dist_versions(cwd: Path) -> list[str]:
@@ -120,10 +179,7 @@ def pip(
                         pyproject = tomllib.load(project_file)
                     build_requires: list[str] = pyproject.get("build-system", {}).get("requires", [])
                     use_poetry = uses_poetry_build(build_requires)
-                    subprocess.run(
-                        ["pip", "install", *build_requires],
-                        check=True,
-                    )
+                    install_build_requires(poetry_interpreter() if use_poetry else None, build_requires)
                 if use_poetry:
                     env_bash = " ".join([f"{key}={value}" for key, value in env.items()])
                     print(f"Run in {cwd}: {env_bash} poetry build")
