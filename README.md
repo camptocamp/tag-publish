@@ -48,13 +48,13 @@ per kind of publishing. Only install the extras you actually use: a plain
 `githubkit`) and will fail with an explicit message if you try a publishing whose
 extra is missing.
 
-| Extra        | Kind of publishing                | Dependencies                                               |
-| ------------ | --------------------------------- | ---------------------------------------------------------- |
-| `pypi`       | Python packages to PyPI           | `requests`, `twine`, `id` (OIDC trusted publishing)        |
-| `docker`     | Docker images (dpkg audit, SBOM)  | `debian-inspector`, `applications-download` (syft, cosign) |
-| `helm`       | Helm charts (GitHub/OCI)          | `applications-download` (chart-releaser, cosign)           |
-| `new`        | `tag-publish-new` command         | `multi-repo-automation`, `ruamel-yaml`                     |
-| `validation` | `.github/publish.yaml` validation | `jsonschema-validator-new`                                 |
+| Extra        | Kind of publishing                | Dependencies                                                                          |
+| ------------ | --------------------------------- | ------------------------------------------------------------------------------------- |
+| `pypi`       | Python packages to PyPI           | `requests`, `twine`, `id` (OIDC trusted publishing), `pypi-attestations` (provenance) |
+| `docker`     | Docker images (dpkg audit, SBOM)  | `debian-inspector`, `applications-download` (syft, cosign)                            |
+| `helm`       | Helm charts (GitHub/OCI)          | `applications-download` (chart-releaser, cosign)                                      |
+| `new`        | `tag-publish-new` command         | `multi-repo-automation`, `ruamel-yaml`                                                |
+| `validation` | `.github/publish.yaml` validation | `jsonschema-validator-new`                                                            |
 
 Notes:
 
@@ -184,6 +184,23 @@ but it need some configuration on pypi in the package,
 see the [GitHub Documentation](https://docs.github.com/en/actions/security-for-github-actions/security-hardening-your-deployments/configuring-openid-connect-in-pypi#adding-the-identity-provider-to-pypi).
 
 The required permissions is `id-token: write`.
+
+#### Provenance
+
+By default we generate [PEP 740](https://peps.python.org/pep-0740/) publish attestations with
+[pypi-attestations](https://pypi.org/project/pypi-attestations/) and upload them with
+`twine upload --attestations`, then pypi displays the provenance on the package release page.
+
+The attestations are signed with the ambient OIDC identity of the publishing job, then the
+required permission is `id-token: write` and the identity should be the one of the configured
+trusted publisher. If the generation fails the publish fails, to not publish without provenance.
+
+This can be disabled with:
+
+```yaml
+pypi:
+  attestations: false
+```
 
 #### Integration if the package directly in a Docker image
 

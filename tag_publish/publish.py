@@ -133,6 +133,7 @@ def pip(
     version: str,
     version_type: str,
     publish: bool,
+    attestations: bool,
 ) -> bool:
     """
     Publish to pypi.
@@ -143,6 +144,7 @@ def pip(
                     default_branch, stabilization_branch, feature_branch, pull_request (merge, number)
         publish: If False only check the package
         package: The package configuration
+        attestations: Generate and upload the PEP 740 publish attestations, to have the provenance on pypi.org
 
     """
     folder = package.get("folder", tag_publish.configuration.PYPI_PACKAGE_FOLDER_DEFAULT)
@@ -202,11 +204,16 @@ def pip(
                 print("::endgroup::")
                 print("::error::The version of the built package does not match the version of the tag")
                 return False
+        dists = [*(str(f) for f in cwd.glob("dist/*.whl")), *(str(f) for f in cwd.glob("dist/*.tar.gz"))]
+        if publish and attestations:
+            # Generate the PEP 740 publish attestations using the ambient OIDC identity,
+            # the failures are fatal because we do not want to publish without provenance.
+            subprocess.check_call([sys.executable, "-m", "pypi_attestations", "sign", *dists])
         cmd = [
             "twine",
             *(["upload", "--verbose", "--disable-progress-bar"] if publish else ["check"]),
-            *[str(f) for f in cwd.glob("dist/*.whl")],
-            *[str(f) for f in cwd.glob("dist/*.tar.gz")],
+            *(["--attestations"] if publish and attestations else []),
+            *dists,
         ]
         subprocess.check_call(cmd)
         print("::endgroup::")

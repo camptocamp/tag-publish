@@ -499,6 +499,11 @@ r""" Default value of the field path 'pypi package group' """
 
 
 
+PYPI_ATTESTATIONS_DEFAULT = True
+r""" Default value of the field path 'pypi attestations' """
+
+
+
 PYPI_PACKAGE_FOLDER_DEFAULT = '.'
 r""" Default value of the field path 'pypi package folder' """
 
@@ -527,6 +532,15 @@ class Pypi(TypedDict, total=False):
 
     default:
       - tag
+    """
+
+    attestations: bool
+    r"""
+    pypi attestations.
+
+    Generate and upload the PEP 740 publish attestations to have the provenance on pypi, requires the id-token: write permission on the publishing job
+
+    default: True
     """
 
 

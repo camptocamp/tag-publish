@@ -43,6 +43,7 @@ _Tag Publish configuration file (.github/publish.yaml)_
         - <a id="definitions/pypi/properties/packages/items/properties/build_command/items"></a>**Items** _(string)_
   - <a id="definitions/pypi/properties/versions_type"></a>**`versions_type`** _(array)_: The kind or version that should be published, tag, branch or value of the --version argument of the tag-publish script. Default: `["tag"]`.
     - <a id="definitions/pypi/properties/versions_type/items"></a>**Items** _(string)_
+  - <a id="definitions/pypi/properties/attestations"></a>**`attestations`** _(boolean)_: Generate and upload the PEP 740 publish attestations to have the provenance on pypi, requires the id-token: write permission on the publishing job. Default: `true`.
 - <a id="definitions/node"></a>**`node`** _(object)_: Configuration to publish on node. Cannot contain additional properties.
   - <a id="definitions/node/properties/packages"></a>**`packages`** _(array)_: The configuration of packages that will be published.
     - <a id="definitions/node/properties/packages/items"></a>**Items** _(object)_: The configuration of package that will be published. Cannot contain additional properties.
