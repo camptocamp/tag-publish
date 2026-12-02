@@ -199,10 +199,14 @@ def _handle_pypi_publish(
             if package.get("group", tag_publish.configuration.PIP_PACKAGE_GROUP_DEFAULT) == group
         ]
         if packages:
-            tag_publish.require_extra("pypi", "id", "requests", "twine")
+            tag_publish.require_extra("pypi", "id", "requests", "twine", "pypi_attestations")
             publish = version_type in pypi_config.get(
                 "versions_type",
                 tag_publish.configuration.PYPI_VERSIONS_DEFAULT,
+            )
+            attestations = pypi_config.get(
+                "attestations",
+                tag_publish.configuration.PYPI_ATTESTATIONS_DEFAULT,
             )
             if publish:
                 # Imported here because it depends on optional dependencies provided by the `pypi` extra.
@@ -217,7 +221,7 @@ def _handle_pypi_publish(
                 if dry_run:
                     print(f"{'Publishing' if publish else 'Checking'} '{folder}' to pypi, skipping (dry run)")
                 else:
-                    success &= tag_publish.publish.pip(package, version, version_type, publish)
+                    success &= tag_publish.publish.pip(package, version, version_type, publish, attestations)
                     if publish:
                         published_payload.append({"type": "pypi", "folder": folder})
     return success

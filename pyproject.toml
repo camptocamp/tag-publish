@@ -29,6 +29,7 @@ githubkit-schemas = "26.11.5"
 requests = { version = "2.33.0", optional = true }
 twine = { version = "6.2.0", optional = true }
 id = { version = "1.5.0", optional = true }
+pypi-attestations = { version = "0.0.32", optional = true }
 applications-download = { version = "1.8.0", optional = true }
 jsonschema-validator-new = { version = "0.3.2", optional = true }
 debian-inspector = { version = "31.1.1", optional = true }
@@ -36,7 +37,7 @@ multi-repo-automation = { version = "1.7.0", optional = true }
 ruamel-yaml = { version = "0.19.1", optional = true }
 
 [tool.poetry.extras]
-pypi = ["requests", "twine", "id"]
+pypi = ["requests", "twine", "id", "pypi-attestations"]
 docker = ["debian-inspector", "applications-download"]
 helm = ["applications-download"]
 new = ["multi-repo-automation", "ruamel-yaml"]
@@ -103,7 +104,7 @@ requires-python = ">=3.11"
 dependencies = ["PyYAML<7,>=6", "security-md<2,>=1", "githubkit<1,>=0.17.1", "githubkit-schemas<27,>=26"]
 
 [project.optional-dependencies]
-pypi = ["requests<3,>=2", "twine<7,>=6", "id<2,>=1"]
+pypi = ["requests<3,>=2", "twine<7,>=6", "id<2,>=1", "pypi-attestations<1,>=0"]
 docker = ["debian-inspector<32,>=31", "applications-download<2,>=1"]
 helm = ["applications-download<2,>=1"]
 new = ["multi-repo-automation<2,>=1", "ruamel-yaml<1,>=0"]
