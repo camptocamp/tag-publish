@@ -2,6 +2,7 @@
 
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -10,6 +11,7 @@ from tag_publish.publish import (
     check_tag_version,
     dist_versions,
     install_build_requires,
+    pip,
     poetry_interpreter,
     uses_poetry_build,
 )
@@ -168,3 +170,64 @@ def test_install_build_requires_without_interpreter(monkeypatch: pytest.MonkeyPa
     monkeypatch.setattr(subprocess, "run", fake_run)
     install_build_requires(None, ["setuptools"])
     assert calls == [["pip", "install", "setuptools"]]
+
+
+def test_pip_passes_attestations_to_twine(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    (dist / "pkg-1.0.0-py3-none-any.whl").touch()
+    (dist / "pkg-1.0.0.tar.gz").touch()
+
+    calls: list[list[str]] = []
+
+    def fake_check_call(cmd, *args, **kwargs):
+        calls.append([str(arg) for arg in cmd])
+        if [str(arg) for arg in cmd[:4]] == [sys.executable, "-m", "pypi_attestations", "sign"]:
+            for file_name in cmd[4:]:
+                Path(f"{file_name}.publish.attestation").write_text("{}", encoding="utf-8")
+        return 0
+
+    monkeypatch.setattr(subprocess, "check_call", fake_check_call)
+
+    assert pip(
+        {"folder": str(tmp_path), "build_command": ["/bin/true"]}, "1.0.0", "default_branch", True, True
+    )
+
+    twine_call = next(cmd for cmd in calls if cmd[0] == "twine")
+    assert "--attestations" in twine_call
+    uploaded = twine_call[twine_call.index("--disable-progress-bar") + 2 :]
+    assert sorted(Path(file).name for file in uploaded) == [
+        "pkg-1.0.0-py3-none-any.whl",
+        "pkg-1.0.0-py3-none-any.whl.publish.attestation",
+        "pkg-1.0.0.tar.gz",
+        "pkg-1.0.0.tar.gz.publish.attestation",
+    ]
+
+
+def test_pip_without_attestations(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    (dist / "pkg-1.0.0-py3-none-any.whl").touch()
+    (dist / "pkg-1.0.0.tar.gz").touch()
+
+    calls: list[list[str]] = []
+
+    def fake_check_call(cmd, *args, **kwargs):
+        calls.append([str(arg) for arg in cmd])
+        return 0
+
+    monkeypatch.setattr(subprocess, "check_call", fake_check_call)
+
+    assert pip(
+        {"folder": str(tmp_path), "build_command": ["/bin/true"]}, "1.0.0", "default_branch", True, False
+    )
+
+    assert not any("pypi_attestations" in cmd for cmd in calls)
+    twine_call = next(cmd for cmd in calls if cmd[0] == "twine")
+    assert "--attestations" not in twine_call
+    assert sorted(
+        Path(file).name for file in twine_call[twine_call.index("--disable-progress-bar") + 1 :]
+    ) == [
+        "pkg-1.0.0-py3-none-any.whl",
+        "pkg-1.0.0.tar.gz",
+    ]
