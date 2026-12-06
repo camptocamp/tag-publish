@@ -59,6 +59,42 @@ def require_extra(extra: str, *module_names: str) -> None:
         sys.exit(1)
 
 
+def oidc_identity_available() -> bool:
+    """
+    Check that the job can request the ambient OIDC identity.
+
+    GitHub Actions only exposes the `ACTIONS_ID_TOKEN_REQUEST_TOKEN` environment variable to the jobs
+    having the `id-token: write` permission, without it the trusted publishing and the keyless signing
+    cannot work.
+
+    """
+    return "ACTIONS_ID_TOKEN_REQUEST_TOKEN" in os.environ
+
+
+def require_oidc_identity(features: list[str]) -> bool:
+    """
+    Check that the ambient OIDC identity is available for the features that need it.
+
+    Arguments:
+        features: The publications of the current run that require the identity
+
+    Returns
+    -------
+        False if the identity is not available
+
+    """
+    if not features or oidc_identity_available():
+        return True
+
+    print(
+        f"::error::{' and '.join(features)} require the ambient OIDC identity, "
+        "add the permission `id-token: write` to the publishing job, see "
+        "https://docs.github.com/en/actions/deployment/security-hardening-your-deployments"
+        "/about-security-hardening-with-openid-connect#adding-permissions-settings",
+    )
+    return False
+
+
 class GH:
     """GitHub helper class."""
 

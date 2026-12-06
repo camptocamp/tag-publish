@@ -7,13 +7,14 @@ https://github.com/pypa/gh-action-pypi-publish/blob/unstable/v1/oidc-exchange.py
 
 import base64
 import json
-import os
 import sys
 from pathlib import Path
 from typing import NoReturn
 
 import id as oidc_id
 import requests
+
+import tag_publish
 
 
 class _OidcError(Exception):
@@ -149,9 +150,13 @@ a few minutes and try again.
     return pypi_token
 
 
-def pypi_login() -> None:
+def pypi_login() -> bool:
     """
     Connect to PyPI using OpenID Connect and mint a token for the user.
+
+    Returns
+    -------
+        False if twine has no way to authenticate, then the publish must be refused
 
     See Also
     --------
@@ -163,9 +168,9 @@ def pypi_login() -> None:
 
     if pypirc_filename.exists():
         print(f"::notice::{pypirc_filename} already exists; consider as already logged in.")
-        return
+        return True
 
-    if "ACTIONS_ID_TOKEN_REQUEST_TOKEN" not in os.environ:
+    if not tag_publish.oidc_identity_available():
         print(
             """::error::Not available, you probably miss the permission `id-token: write`.
               ```
@@ -174,7 +179,7 @@ def pypi_login() -> None:
               ```
               See also: https://docs.github.com/en/actions/security-for-github-actions/security-hardening-your-deployments/about-security-hardening-with-openid-connect""",
         )
-        return
+        return False
 
     try:
         token = _get_token("pypi.org")
@@ -184,5 +189,6 @@ def pypi_login() -> None:
             pypirc_file.write("username: __token__\n")
             pypirc_file.write(f"password: {token}\n")
     except _OidcError:
-        # Already visible in logs; no need to re-raise.
-        return
+        # Already visible in logs, only report the failure to the caller.
+        return False
+    return True
