@@ -138,6 +138,9 @@ def main() -> None:
 
     print(f"Create release type {version_type}: {version}" + (" (dry run)" if args.dry_run else ""))
 
+    if not tag_publish.require_oidc_identity(_oidc_required_features(config, args.group, version_type)):
+        sys.exit(1)
+
     success = True
     published_payload: list[tag_publish.PublishedPayload] = []
 
@@ -184,6 +187,61 @@ def main() -> None:
     _trigger_dispatch_events(config, version, version_type, published_payload, github)
 
 
+def _oidc_required_features(
+    config: tag_publish.configuration.Configuration,
+    group: str,
+    version_type: str,
+) -> list[str]:
+    """
+    List the publications of that run that need the ambient OIDC identity.
+
+    Checked before publishing anything, to fail fast on a workflow missing the `id-token: write`
+    permission instead of failing after the Docker images or the Helm charts are pushed.
+
+    Arguments:
+        config: The publishing configuration
+        group: The group of packages to be published
+        version_type: The kind of release we do
+
+    """
+    features: list[str] = []
+
+    docker_config = config.get("docker", {})
+    docker_repositories: dict[str, tag_publish.configuration.DockerRepository] = docker_config.get(
+        "repository",
+        cast(
+            "dict[str, tag_publish.configuration.DockerRepository]",
+            tag_publish.configuration.DOCKER_REPOSITORY_DEFAULT,
+        ),
+    )
+    if any(
+        version_type
+        in repository.get("versions_type", tag_publish.configuration.DOCKER_REPOSITORY_VERSIONS_DEFAULT)
+        for repository in docker_repositories.values()
+    ) and any(
+        image.get("sbom", tag_publish.configuration.DOCKER_IMAGE_SBOM_DEFAULT)
+        for image in docker_config.get("images", [])
+        if image.get("group", tag_publish.configuration.DOCKER_IMAGE_GROUP_DEFAULT) == group
+    ):
+        features.append("The Docker image SBOM attestation")
+
+    helm_config = config.get("helm", {})
+    helm_oci_config = helm_config.get("oci") or {}
+    if (
+        "oci" in helm_config.get("types", tag_publish.configuration.HELM_TYPES_DEFAULT)
+        and version_type in helm_config.get("versions_type", tag_publish.configuration.HELM_VERSIONS_DEFAULT)
+        and helm_oci_config.get("enabled", tag_publish.configuration.HELM_OCI_ENABLED_DEFAULT)
+        and helm_oci_config.get("sign", tag_publish.configuration.HELM_OCI_SIGN_DEFAULT)
+        and any(
+            package.get("group", tag_publish.configuration.HELM_PACKAGE_GROUP_DEFAULT) == group
+            for package in helm_config.get("packages", [])
+        )
+    ):
+        features.append("The Helm chart keyless signature")
+
+    return features
+
+
 def _handle_pypi_publish(
     group: str,
     dry_run: bool,
@@ -216,7 +274,10 @@ def _handle_pypi_publish(
 
                 # The trusted publisher is configured for the workflow that really publishes the packages,
                 # asking a token for another group would be refused by PyPI with `invalid-publisher`.
-                oidc.pypi_login()
+                # Without credentials twine would fail later with a much less explicit error.
+                if not oidc.pypi_login() and "TWINE_PASSWORD" not in os.environ:
+                    print("::error::No PyPI credentials, refusing to publish without a working login")
+                    return False
 
             for package in packages:
                 folder = package.get("folder", tag_publish.configuration.PYPI_PACKAGE_FOLDER_DEFAULT)

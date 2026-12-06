@@ -23,6 +23,11 @@ permissions:
   contents: write
 ```
 
+The publishing that relies on the ambient OIDC identity (the PyPI trusted publishing, the PyPI
+publish attestations, the Docker image SBOM attestations and the Helm chart keyless signature)
+requires the `id-token: write` permission, the missing permission is detected before publishing
+anything then the run fails.
+
 Install the package in the worklow, with only the extras you need (see
 [Extras](#extras) below), to reduce the attack surface during the publishing:
 
@@ -184,6 +189,10 @@ but it need some configuration on pypi in the package,
 see the [GitHub Documentation](https://docs.github.com/en/actions/security-for-github-actions/security-hardening-your-deployments/configuring-openid-connect-in-pypi#adding-the-identity-provider-to-pypi).
 
 The required permissions is `id-token: write`.
+
+Without an existing `~/.pypirc` and without a usable OIDC identity the PyPI publishing fails, to not
+upload a package with a missing or broken identity. It still works if the credentials are given by
+another mean, for example with the `TWINE_PASSWORD` environment variable.
 
 #### Provenance
 
