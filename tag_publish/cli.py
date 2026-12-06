@@ -176,10 +176,12 @@ def main() -> None:
         github,
         published_payload,
     )
-    _trigger_dispatch_events(config, version, version_type, published_payload, github)
-
     if not success:
+        # Downstream projects act on the published event, a partial publication should not trigger them.
+        print("::error::At least one publication failed, no repository dispatch event is sent")
         sys.exit(1)
+
+    _trigger_dispatch_events(config, version, version_type, published_payload, github)
 
 
 def _handle_pypi_publish(
@@ -221,8 +223,9 @@ def _handle_pypi_publish(
                 if dry_run:
                     print(f"{'Publishing' if publish else 'Checking'} '{folder}' to pypi, skipping (dry run)")
                 else:
-                    success &= tag_publish.publish.pip(package, version, version_type, publish, attestations)
-                    if publish:
+                    published = tag_publish.publish.pip(package, version, version_type, publish, attestations)
+                    success &= published
+                    if publish and published:
                         published_payload.append({"type": "pypi", "folder": folder})
     return success
 
@@ -276,7 +279,7 @@ def _handle_node_publish(
                             "skipping (dry run)",
                         )
                     else:
-                        success &= tag_publish.publish.node(
+                        published = tag_publish.publish.node(
                             package,
                             version,
                             version_type,
@@ -284,7 +287,8 @@ def _handle_node_publish(
                             publish,
                             node_config.get("args", tag_publish.configuration.NODE_ARGS_DEFAULT),
                         )
-                        if publish:
+                        success &= published
+                        if publish and published:
                             published_payload.append({"type": "node", "folder": folder})
     return success
 
@@ -492,7 +496,7 @@ def _handle_helm_publish(
                     else:
                         token = os.environ["GITHUB_TOKEN"]
                         oci_config = helm_config.get("oci")
-                        success &= tag_publish.publish.helm(
+                        published = tag_publish.publish.helm(
                             folder,
                             version,
                             owner,
@@ -502,7 +506,9 @@ def _handle_helm_publish(
                             oci_config,
                             publish_types=helm_config.get("types"),
                         )
-                        published_payload.append({"type": "helm", "folder": folder})
+                        success &= published
+                        if published:
+                            published_payload.append({"type": "helm", "folder": folder})
                 else:
                     print(
                         f"::notice::The folder '{folder}' will be published as helm on version types: "
