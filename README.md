@@ -405,6 +405,10 @@ dispatch:
 
 The required permission is `contents: write`.
 
+The event is sent only when all the publications succeeded, and the `items` list contains only the
+artifacts that are effectively published, then the downstream projects never trigger themselves on a
+partial publication.
+
 This will create a repository dispatch of type `published` on own repository with the `content` e.g.:
 
 ```json

@@ -345,6 +345,7 @@ def docker(
 
     try:
         new_images_full = []
+        pending: list[tag_publish.PublishedPayload | None] = []
         if "host" in config:
             for tag in dst_tags:
                 subprocess.run(
@@ -357,15 +358,14 @@ def docker(
                     check=True,
                 )
                 new_images_full.append(f"{config['host']}/{image_config['name']}:{tag}")
-                if published is not None:
-                    published.append(
-                        {
-                            "type": "docker",
-                            "repository": config["host"],
-                            "image": image_config["name"],
-                            "tag": tag,
-                        },
-                    )
+                pending.append(
+                    {
+                        "type": "docker",
+                        "repository": config["host"],
+                        "image": image_config["name"],
+                        "tag": tag,
+                    },
+                )
         else:
             for tag in dst_tags:
                 if tag_src != tag:
@@ -378,21 +378,26 @@ def docker(
                         ],
                         check=True,
                     )
-                    if published is not None:
-                        published.append(
-                            {
-                                "type": "docker",
-                                "repository": "docker.io",
-                                "image": image_config["name"],
-                                "tag": tag,
-                            },
-                        )
+                    pending.append(
+                        {
+                            "type": "docker",
+                            "repository": "docker.io",
+                            "image": image_config["name"],
+                            "tag": tag,
+                        },
+                    )
+                else:
+                    pending.append(None)
                 new_images_full.append(f"{image_config['name']}:{tag}")
 
         images_by_digest = []
-        for image in new_images_full:
+        for image, payload in zip(new_images_full, pending, strict=True):
             digest = _docker_push(image)
             images_by_digest.append(f"{image.rsplit(':', 1)[0]}@{digest}")
+            # The published artifacts are used for the repository dispatch event, then only the
+            # images that are effectively pushed should be listed.
+            if published is not None and payload is not None:
+                published.append(payload)
         images_full += new_images_full
 
         if image_config.get("sbom", tag_publish.configuration.DOCKER_IMAGE_SBOM_DEFAULT):
