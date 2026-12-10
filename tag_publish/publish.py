@@ -9,6 +9,9 @@ import subprocess  # nosec
 import sys
 import tempfile
 import tomllib
+import urllib.error
+import urllib.parse
+import urllib.request
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -128,6 +131,67 @@ def check_tag_version(built_versions: Sequence[str], version: str) -> bool:
     return bool(built_versions) and all(built_version == version for built_version in built_versions)
 
 
+def pypi_package_name(folder: Path) -> str | None:
+    """
+    Get the name of a PyPI package.
+
+    The name is read from the pyproject.toml file, with a fallback on the distribution
+    file names if the project metadata does not declare it.
+
+    Arguments:
+        folder: The folder of the package
+
+    Returns
+    -------
+        The name of the package, or None if it cannot be determined
+    """
+    pyproject_file = folder / "pyproject.toml"
+    if pyproject_file.exists():
+        try:
+            with pyproject_file.open("rb") as open_file:
+                pyproject = tomllib.load(open_file)
+        except tomllib.TOMLDecodeError:
+            # An invalid pyproject.toml file would have broken the build before we get here,
+            # we ignore it to fall back on the distribution file names.
+            pyproject = {}
+        name = pyproject.get("project", {}).get("name") or pyproject.get("tool", {}).get("poetry", {}).get(
+            "name"
+        )
+        if isinstance(name, str) and name:
+            return name
+    for wheel in folder.glob("dist/*.whl"):
+        return wheel.name.split("-", 1)[0]
+    return None
+
+
+def pypi_version_exists(name: str, version: str) -> bool:
+    """
+    Check that a version is already published on PyPI.
+
+    Arguments:
+        name: The name of the package
+        version: The version to check
+
+    Returns
+    -------
+        True if the version is already published on PyPI
+    """
+    url = f"https://pypi.org/pypi/{urllib.parse.quote(name, safe='')}/{urllib.parse.quote(version, safe='')}/json"
+    try:
+        with urllib.request.urlopen(url, timeout=30) as response:  # noqa: S310 # nosec  # only our https URL
+            return response.status == 200
+    except urllib.error.HTTPError as exception:
+        # A 404 is the normal answer for a version that is not published, and any other
+        # HTTP error is treated as not published to not block the publication on a PyPI incident.
+        if exception.code != 404:
+            print(f"Warning: PyPI answered {exception.code} on {url}, assuming the version is not published")
+        return False
+    except urllib.error.URLError as exception:
+        # Do not block the publication on a network error, twine will fail if the upload is really not possible.
+        print(f"Warning: cannot check whether {name} {version} is published on PyPI: {exception}")
+        return False
+
+
 def pip(
     package: tag_publish.configuration.PypiPackage,
     version: str,
@@ -204,6 +268,18 @@ def pip(
                 print("::endgroup::")
                 print("::error::The version of the built package does not match the version of the tag")
                 return False
+        if publish and version_type != "tag":
+            # The non-tag versions (dev versions of the branches, timestamped versions of the
+            # rebuilds) can collide with already published files, especially when a new tag
+            # resets the distance used to compute them, PyPI refuses then the upload with a
+            # 400 File already exists, so we just consider the publication as done.
+            name = pypi_package_name(cwd)
+            if name is not None and pypi_version_exists(name, version):
+                print(
+                    f"::notice::The version {version} of {name} is already published on PyPI, skipping the upload"
+                )
+                print("::endgroup::")
+                return True
         dists = [*(str(f) for f in cwd.glob("dist/*.whl")), *(str(f) for f in cwd.glob("dist/*.tar.gz"))]
         twine_files = dists
         if publish and attestations:
@@ -283,13 +359,37 @@ def node(
                 open_file.write("always-auth=true\n")
 
         subprocess.run(["npm", "set", "registry", f"https://{repo_config['host']}"], cwd=cwd, check=True)
+
+        skip = False
+        if publish and version_type != "tag":
+            # Same as for PyPI, the non-tag versions can collide with versions already published
+            # on the registry, npm refusing then the publish with a 403 Bad Request, so we just
+            # consider the publication as done.
+            with (cwd / "package.json").open(encoding="utf-8") as open_file:
+                package_name = json.load(open_file).get("name")
+            if isinstance(package_name, str) and package_name:
+                check = subprocess.run(
+                    ["npm", "view", f"{package_name}@{version}", "version", "--silent"],
+                    cwd=cwd,
+                    check=False,
+                    capture_output=True,
+                    text=True,
+                )
+                if check.returncode == 0:
+                    print(
+                        f"::notice::The version {version} of {package_name} is already published "
+                        f"on the npm registry, skipping the publish"
+                    )
+                    skip = True
+
         # npm 11 checks the registry versions even in dry-run mode, which fails for the non-tag
         # versions that are never published, `--force` skips that check without publishing anything.
-        subprocess.run(
-            ["npm", "publish", *([] if publish else ["--dry-run", "--force"]), *args],
-            cwd=cwd,
-            check=True,
-        )
+        if not skip:
+            subprocess.run(
+                ["npm", "publish", *([] if publish else ["--dry-run", "--force"]), *args],
+                cwd=cwd,
+                check=True,
+            )
 
         if is_github:
             if old_npmrc is None:
