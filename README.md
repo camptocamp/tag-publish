@@ -211,6 +211,15 @@ pypi:
   attestations: false
 ```
 
+#### Already published versions
+
+The non-tag versions (dev versions of the branches, timestamped versions of the rebuilds)
+can collide with files already published on PyPI, especially when a new tag resets the
+distance used to compute them, then pypi refuses the upload with a 400 File already exists.
+Before uploading, tag-publish checks on PyPI if the version is already published, and if it
+is, the upload is skipped and the publication is considered as successful.
+This never applies to the publications on a tag, for which the version must be unique.
+
 #### Integration if the package directly in a Docker image
 
 To make it working in the `Dockerfile` you should have in the `poetry` stage:
@@ -319,6 +328,10 @@ node:
 ```
 
 If the repository server is `npm.pkg.github.com` we will do a login using `GITHUB_TOKEN`.
+
+As for PyPI, for the publications that are not on a tag, if the version declared in the
+package.json file (the version that npm publishes) is already published on the registry, the
+publish is skipped and considered as successful.
 
 To publish on `npm.pkg.github.com` you requires the permissions are `packages: write`, and the `id-token: write` for the provenance.
 
