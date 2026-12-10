@@ -329,8 +329,9 @@ node:
 
 If the repository server is `npm.pkg.github.com` we will do a login using `GITHUB_TOKEN`.
 
-As for PyPI, if the non-tag version is already published on the registry, the publish is
-skipped and considered as successful.
+As for PyPI, for the publications that are not on a tag, if the version declared in the
+package.json file (the version that npm publishes) is already published on the registry, the
+publish is skipped and considered as successful.
 
 To publish on `npm.pkg.github.com` you requires the permissions are `packages: write`, and the `id-token: write` for the provenance.
 

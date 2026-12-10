@@ -179,7 +179,7 @@ def pypi_version_exists(name: str, version: str) -> bool:
     url = f"https://pypi.org/pypi/{urllib.parse.quote(name, safe='')}/{urllib.parse.quote(version, safe='')}/json"
     try:
         with urllib.request.urlopen(url, timeout=30) as response:  # noqa: S310 # nosec  # only our https URL
-            return response.status == 200
+            return bool(response.status == 200)
     except urllib.error.HTTPError as exception:
         # A 404 is the normal answer for a version that is not published, and any other
         # HTTP error is treated as not published to not block the publication on a PyPI incident.
@@ -365,11 +365,20 @@ def node(
             # Same as for PyPI, the non-tag versions can collide with versions already published
             # on the registry, npm refusing then the publish with a 403 Bad Request, so we just
             # consider the publication as done.
+            # npm publishes the version declared in the package.json file, the computed version
+            # being written into that file only for a publication on a tag.
             with (cwd / "package.json").open(encoding="utf-8") as open_file:
-                package_name = json.load(open_file).get("name")
-            if isinstance(package_name, str) and package_name:
+                package_json = json.load(open_file)
+            package_name = package_json.get("name")
+            package_version = package_json.get("version")
+            if (
+                isinstance(package_name, str)
+                and package_name
+                and isinstance(package_version, str)
+                and package_version
+            ):
                 check = subprocess.run(
-                    ["npm", "view", f"{package_name}@{version}", "version", "--silent"],
+                    ["npm", "view", f"{package_name}@{package_version}", "version", "--silent"],
                     cwd=cwd,
                     check=False,
                     capture_output=True,
@@ -377,7 +386,7 @@ def node(
                 )
                 if check.returncode == 0:
                     print(
-                        f"::notice::The version {version} of {package_name} is already published "
+                        f"::notice::The version {package_version} of {package_name} is already published "
                         f"on the npm registry, skipping the publish"
                     )
                     skip = True

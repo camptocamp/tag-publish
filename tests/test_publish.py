@@ -1,5 +1,6 @@
 """Test the publishing functions."""
 
+import email.message
 import shutil
 import subprocess
 import sys
@@ -284,7 +285,7 @@ def test_pypi_version_exists_found(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_pypi_version_exists_not_found(monkeypatch: pytest.MonkeyPatch) -> None:
     def fake_urlopen(url: str, timeout: float) -> _FakeResponse:
-        raise urllib.error.HTTPError(url, 404, "Not Found", None, None)
+        raise urllib.error.HTTPError(url, 404, "Not Found", email.message.Message(), None)
 
     monkeypatch.setattr(tag_publish.publish.urllib.request, "urlopen", fake_urlopen)
     assert not pypi_version_exists("pkg", "1.0.0")
@@ -375,7 +376,8 @@ def test_node_skips_publish_when_version_already_published(
         True,
         [],
     )
-    assert any(cmd[:2] == ["npm", "view"] for cmd in calls)
+    # the package.json version is the one published by npm, not the computed one
+    assert any(cmd[:3] == ["npm", "view", "pkg@1.0.0"] for cmd in calls)
     assert not any(cmd[:2] == ["npm", "publish"] for cmd in calls)
 
 
@@ -389,7 +391,7 @@ def test_node_publishes_when_version_not_published(tmp_path: Path, monkeypatch: 
         True,
         [],
     )
-    assert any(cmd[:2] == ["npm", "view"] for cmd in calls)
+    assert any(cmd[:3] == ["npm", "view", "pkg@1.0.0"] for cmd in calls)
     assert any(cmd[:2] == ["npm", "publish"] for cmd in calls)
 
 
