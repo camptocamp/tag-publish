@@ -4,8 +4,9 @@ Verify the permissions required by the publishing, dynamically.
 Instead of parsing the workflow YAML (which can't see the reusable workflows, the organization
 policies or the fork pull request token downgrade) we probe the ambient credentials by effectively
 using them: mint an OIDC token, query the GitHub container registry permissions endpoint, and send
-an inert repository dispatch event. A conclusively refused permission is an error, an inconclusive
-result (unreachable registry, package not created yet) is a warning that doesn't block the run.
+a repository dispatch request that is always rejected for its payload. A conclusively refused
+permission is an error, an inconclusive result (unreachable registry, package not created yet) is
+a warning that doesn't block the run.
 """
 
 import base64
@@ -26,9 +27,6 @@ import tag_publish.configuration
 Status = Literal["ok", "missing", "unknown"]
 r"""The outcome of a permission probe."""
 
-PROBE_EVENT_TYPE = "tag-publish-permission-probe"
-r"""The event type of the inert repository dispatch event used to probe `contents: write`."""
-
 
 def _request(
     url: str, headers: dict[str, str] | None = None, data: dict[str, Any] | None = None
@@ -43,7 +41,8 @@ def _request(
     if body is not None:
         request.add_header("Content-Type", "application/json")
     try:
-        with urlopen(request, timeout=10) as response:  # noqa: S310
+        # Only the https URLs built in this module are requested, no user provided scheme.
+        with urlopen(request, timeout=10) as response:  # noqa: S310  # nosec B310
             return response.status, json.loads(response.read())
     except HTTPError as error:
         return error.code, None
@@ -131,25 +130,29 @@ def probe_packages(path: str) -> tuple[Status, str]:
 
 def probe_contents(github: tag_publish.GH) -> tuple[Status, str]:
     """
-    Check the `contents: write` permission by sending an inert repository dispatch event.
+    Check the `contents: write` permission with a repository dispatch request always rejected.
 
-    No workflow listens to the probe event type, the only effect is a recorded delivery.
+    The event type is deliberately missing from the payload: GitHub verifies the token permissions
+    before the request parameters, then a 403 means the permission is missing and a 422 means the
+    permission is there but the event was rejected, no dispatch event is delivered, then no
+    workflow can be enqueued by this probe.
     """
     try:
-        github.github.rest.repos.create_dispatch_event(
-            owner=github.owner,
-            repo=github.repository,
-            data={"event_type": PROBE_EVENT_TYPE, "client_payload": {"source": "tag-publish"}},
-        )
+        github.github.request("POST", f"/repos/{github.owner}/{github.repository}/dispatches", json={})
     except githubkit.exception.RequestFailed as error:
         if error.response.status_code == 403:
             return (
                 "missing",
-                "The repository dispatch event was refused, add the permission `contents: write` "
+                "The repository dispatch request was refused, add the permission `contents: write` "
                 "to the publishing job",
             )
+        if error.response.status_code == 422:
+            return (
+                "ok",
+                "The repository dispatch request was rejected for its payload, the permission is available",
+            )
         return "unknown", f"The repository dispatch probe answered {error.response.status_code}."
-    return "ok", "The repository dispatch event was accepted"
+    return "unknown", "The repository dispatch probe unexpectedly succeeded, the check is inconclusive."
 
 
 def _uses_ghcr(host: str) -> bool:

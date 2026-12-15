@@ -38,9 +38,10 @@ publication after the merge:
   (Docker SBOM, PyPI, Helm keyless signature, npm provenance).
 - `packages: write`: the permissions endpoint of ghcr.io (`/v2/<package>/permissions`) is queried
   with the exchanged registry token, for every Docker image and Helm chart OCI path.
-- `contents: write`: an inert repository dispatch event of type `tag-publish-permission-probe` is
-  sent (no workflow listens to it, only a delivery is recorded), when a repository dispatch or the
-  Helm chart-releaser publishing is configured.
+- `contents: write`: a repository dispatch request with a deliberately invalid payload is sent,
+  GitHub checks the permission before the parameters, so the request answers 403 without the
+  permission and 422 with it, and nothing is ever delivered or enqueued, when a repository dispatch
+  or the Helm chart-releaser publishing is configured.
 
 A conclusively missing permission fails the run with a `::error::` annotation, an inconclusive one
 (the registry is unreachable, the package is not created yet, the pull request comes from a fork

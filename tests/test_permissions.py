@@ -110,10 +110,13 @@ class _Failed(githubkit.exception.RequestFailed):
         self.response = SimpleNamespace(status_code=status_code)
 
 
-def _github(dispatch_error: Exception | None = None) -> tag_publish.GH:
+def _github(dispatch_status: int | None = 422, rejected: bool = True) -> tag_publish.GH:
+    def request(method: str, url: str, **kwargs: object) -> None:
+        if rejected:
+            raise _Failed(500 if dispatch_status is None else dispatch_status)
+
     def create_dispatch_event(**kwargs: object) -> None:
-        if dispatch_error is not None:
-            raise dispatch_error
+        return None
 
     return cast(
         "tag_publish.GH",
@@ -121,17 +124,19 @@ def _github(dispatch_error: Exception | None = None) -> tag_publish.GH:
             owner="camptocamp",
             repository="example",
             github=SimpleNamespace(
-                rest=SimpleNamespace(repos=SimpleNamespace(create_dispatch_event=create_dispatch_event))
+                request=request,
+                rest=SimpleNamespace(repos=SimpleNamespace(create_dispatch_event=create_dispatch_event)),
             ),
         ),
     )
 
 
 @pytest.mark.parametrize(
-    ("error", "status"), [(None, "ok"), (_Failed(403), "missing"), (_Failed(500), "unknown")]
+    ("dispatch_status", "rejected", "status"),
+    [(422, True, "ok"), (403, True, "missing"), (500, True, "unknown"), (None, False, "unknown")],
 )
-def test_probe_contents(error: Exception | None, status: str) -> None:
-    assert probe_contents(_github(error))[0] == status
+def test_probe_contents(dispatch_status: int | None, rejected: bool, status: str) -> None:
+    assert probe_contents(_github(dispatch_status, rejected))[0] == status
 
 
 def _configure_probes(monkeypatch: pytest.MonkeyPatch) -> None:
