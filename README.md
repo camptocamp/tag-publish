@@ -45,7 +45,7 @@ publication after the merge:
 A conclusively missing permission fails the run with a `::error::` annotation, an inconclusive one
 (the registry is unreachable, the package is not created yet, the pull request comes from a fork
 where GitHub downgrades the token to read-only) is a `::warning::` or `::notice::` that doesn't
-block the run. On success a `::notice::` lists the verified permissions.
+block the run. On success a `::notice::` confirms the verification.
 
 Known limits of the dynamic verification: the first publication to a not yet created GHCR package
 and the npm packages published on `npm.pkg.github.com` cannot be probed, they will fail at the
