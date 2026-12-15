@@ -48,6 +48,9 @@ class _Github:
 
 
 def _run_main(monkeypatch: pytest.MonkeyPatch, pip_result: bool, github: _Github) -> None:
+    # The permissions check is skipped on a local run, make the test independent of the
+    # `GITHUB_REF` of the CI environment.
+    monkeypatch.delenv("GITHUB_REF", raising=False)
     monkeypatch.setattr(tag_publish, "GH", lambda: github)
     monkeypatch.setattr(
         tag_publish,

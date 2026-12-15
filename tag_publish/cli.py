@@ -17,6 +17,7 @@ import yaml
 
 import tag_publish
 import tag_publish.configuration
+import tag_publish.permissions
 import tag_publish.publish
 
 
@@ -137,6 +138,11 @@ def main() -> None:
         sys.exit(0)
 
     print(f"Create release type {version_type}: {version}" + (" (dry run)" if args.dry_run else ""))
+
+    # On the local machine the probes cannot be conclusive and the ambient identity is not
+    # available, the CI is the place where the publishing job permissions must be verified.
+    if not local and not tag_publish.permissions.check(config, args.group, github, version_type):
+        sys.exit(1)
 
     if not tag_publish.require_oidc_identity(_oidc_required_features(config, args.group, version_type)):
         sys.exit(1)
