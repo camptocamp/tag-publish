@@ -585,7 +585,7 @@ files = [
     {file = "charset_normalizer-3.5.2-py3-none-any.whl", hash = "sha256:b6b751274acb69d77b3323d6b7dbaa3c7fdfc1eb829b7eb61d262f32e1af9685"},
     {file = "charset_normalizer-3.5.2.tar.gz", hash = "sha256:39de2a259fc954455c57274dc94c79d5842774e1247a016aff30bc0efed0f4ef"},
 ]
-markers = {main = "extra == \"docker\" or extra == \"helm\" or extra == \"validation\" or extra == \"new\" or extra == \"pypi\""}
+markers = {main = "extra == \"pypi\" or extra == \"docker\" or extra == \"helm\" or extra == \"validation\" or extra == \"new\""}
 
 [[package]]
 name = "colorama"
@@ -1808,7 +1808,7 @@ files = [
     {file = "packaging-26.3-py3-none-any.whl", hash = "sha256:d7193f7c8e4e93f444fde0262bf90af30e16fa0ad0ad44cb553c87339b23cd1c"},
     {file = "packaging-26.3.tar.gz", hash = "sha256:94edc256424af38762eb31306eed28beb9f0efc50a8837492c9d6fd6004aed79"},
 ]
-markers = {main = "extra == \"new\" or extra == \"pypi\""}
+markers = {main = "extra == \"pypi\" or extra == \"new\""}
 
 [[package]]
 name = "pathspec"
@@ -2508,7 +2508,7 @@ files = [
     {file = "requests-2.33.0-py3-none-any.whl", hash = "sha256:3324635456fa185245e24865e810cecec7b4caf933d7eb133dcde67d48cee69b"},
     {file = "requests-2.33.0.tar.gz", hash = "sha256:c7ebc5e8b0f21837386ad0e1c8fe8b829fa5f544d8df3b2253bff14ef29d7652"},
 ]
-markers = {main = "extra == \"docker\" or extra == \"helm\" or extra == \"validation\" or extra == \"new\" or extra == \"pypi\""}
+markers = {main = "extra == \"pypi\" or extra == \"docker\" or extra == \"helm\" or extra == \"validation\" or extra == \"new\""}
 
 [package.dependencies]
 certifi = ">=2023.5.7"
@@ -3169,7 +3169,7 @@ files = [
     {file = "urllib3-2.8.0-py3-none-any.whl", hash = "sha256:0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3"},
     {file = "urllib3-2.8.0.tar.gz", hash = "sha256:63bf2ead4c879426ebf22ef2a781eeb4aa3b4ae798a0435506f8687fd5bb9b63"},
 ]
-markers = {main = "extra == \"docker\" or extra == \"helm\" or extra == \"validation\" or extra == \"new\" or extra == \"pypi\""}
+markers = {main = "extra == \"pypi\" or extra == \"docker\" or extra == \"helm\" or extra == \"validation\" or extra == \"new\""}
 
 [package.extras]
 brotli = ["brotli (>=1.2.0) ; platform_python_implementation == \"CPython\"", "brotlicffi (>=1.2.0.0) ; platform_python_implementation != \"CPython\""]
@@ -3208,4 +3208,4 @@ validation = ["jsonschema-validator-new"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.11,<4.0"
-content-hash = "7d15f7a994718e39cd5af698f1eaffc8f91bb48f1aab95a6f8fa853468b49266"
+content-hash = "5c197fda40289793a92d3b0e5f85b33f993b164d9b15d58a61cfd4c22ca56796"

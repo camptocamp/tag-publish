@@ -73,6 +73,9 @@ format-jinja = """
 default = "major"
 # githubkit 0.17.0 is broken with hishel 2.0.0 (RuntimeError: GitHubKit requires httpx2...), fixed in 0.17.1
 githubkit = ">=0.17.1,<1"
+# anchore/syft is only declared in the bundled configuration of applications-download 1.8.0,
+# older versions make the Docker SBOM attestation fail at runtime
+applications-download = ">=1.8.0,<2"
 
 [project]
 classifiers = [
@@ -105,8 +108,8 @@ dependencies = ["PyYAML<7,>=6", "security-md<2,>=1", "githubkit<1,>=0.17.1", "gi
 
 [project.optional-dependencies]
 pypi = ["requests<3,>=2", "twine<7,>=6", "id<2,>=1", "pypi-attestations<1,>=0"]
-docker = ["debian-inspector<32,>=31", "applications-download<2,>=1"]
-helm = ["applications-download<2,>=1"]
+docker = ["debian-inspector<32,>=31", "applications-download<2,>=1.8.0"]
+helm = ["applications-download<2,>=1.8.0"]
 new = ["multi-repo-automation<2,>=1", "ruamel-yaml<1,>=0"]
 validation = ["jsonschema-validator-new<1,>=0"]
 
