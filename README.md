@@ -335,6 +335,12 @@ The SBOM can be verified and retrieved with:
 cosign verify-attestation --type cyclonedx ghcr.io/<owner>/<image>:<version>
 ```
 
+The transparency log entry is posted to the public Rekor instance, which answers **502 Bad Gateway**
+to request bodies above ~24 Mio. The SBOM is embedded in the DSSE envelope with a base64 overhead, so an
+image with very many files can exceed this limit. Setting the syft environment variable
+`SYFT_FILE_METADATA_SELECTION=none` removes the per-file entries from the SBOM and keeps only the
+packages and their relationships, which divides its size by more than two.
+
 #### Use Renovate to trigger a new build instead of the legacy rebuild
 
 If the `ci/dpkg-versions.yaml` or `.github/dpkg-versions.yaml` file is present, the package list will be updated on publishing.
