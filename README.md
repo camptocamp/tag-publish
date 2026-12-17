@@ -240,8 +240,10 @@ pypi:
 The non-tag versions (dev versions of the branches, timestamped versions of the rebuilds)
 can collide with files already published on PyPI, especially when a new tag resets the
 distance used to compute them, then pypi refuses the upload with a 400 File already exists.
-Before uploading, tag-publish checks on PyPI if the version is already published, and if it
-is, the upload is skipped and the publication is considered as successful.
+Before uploading, tag-publish checks on PyPI if the versions of the built distributions are
+already published (the version of the publication is the branch name for a publication of a
+branch, not the version of the built distributions), and if they are, the upload is skipped
+and the publication is considered as successful.
 This never applies to the publications on a tag, for which the version must be unique.
 
 #### Integration if the package directly in a Docker image
