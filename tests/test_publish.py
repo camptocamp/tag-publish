@@ -314,17 +314,86 @@ def test_pip_skips_upload_when_version_already_published(
         return 0
 
     monkeypatch.setattr(subprocess, "check_call", fake_check_call)
-    monkeypatch.setattr(tag_publish.publish, "pypi_version_exists", lambda name, version: True)
 
+    checked: list[tuple[str, str]] = []
+
+    def fake_version_exists(name: str, version: str) -> bool:
+        checked.append((name, version))
+        return True
+
+    monkeypatch.setattr(tag_publish.publish, "pypi_version_exists", fake_version_exists)
+
+    # The version argument of a branch publication is the branch name, the uploaded files are
+    # the built distributions, so the check must be done with the version of the distributions.
     assert pip(
         {"folder": str(tmp_path), "build_command": ["/bin/true"]},
-        "1.0.0.dev2",
+        "master",
         "default_branch",
         True,
         True,
     )
+    assert checked == [("pkg", "1.0.0.dev2")]
     assert not any(cmd[0] == "twine" for cmd in calls)
     assert not any("pypi_attestations" in cmd for cmd in calls)
+
+
+def test_pip_uploads_when_version_not_already_published(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    (dist / "pkg-1.0.0.dev2-py3-none-any.whl").touch()
+    (dist / "pkg-1.0.0.dev2.tar.gz").touch()
+
+    calls: list[list[str]] = []
+
+    def fake_check_call(cmd, *args, **kwargs):
+        calls.append([str(arg) for arg in cmd])
+        return 0
+
+    monkeypatch.setattr(subprocess, "check_call", fake_check_call)
+
+    checked: list[tuple[str, str]] = []
+
+    def fake_version_exists(name: str, version: str) -> bool:
+        checked.append((name, version))
+        return False
+
+    monkeypatch.setattr(tag_publish.publish, "pypi_version_exists", fake_version_exists)
+
+    assert pip(
+        {"folder": str(tmp_path), "build_command": ["/bin/true"]},
+        "master",
+        "default_branch",
+        True,
+        False,
+    )
+    assert checked == [("pkg", "1.0.0.dev2")]
+    assert any(cmd[0] == "twine" for cmd in calls)
+
+
+def test_pip_without_built_version_does_not_check_pypi(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "dist").mkdir()
+
+    calls: list[list[str]] = []
+
+    def fake_check_call(cmd, *args, **kwargs):
+        calls.append([str(arg) for arg in cmd])
+        return 0
+
+    monkeypatch.setattr(subprocess, "check_call", fake_check_call)
+
+    def forbidden(name: str, version: str) -> bool:
+        raise AssertionError("no version can be checked without built distributions")
+
+    monkeypatch.setattr(tag_publish.publish, "pypi_version_exists", forbidden)
+
+    assert pip(
+        {"folder": str(tmp_path), "build_command": ["/bin/true"]}, "master", "default_branch", True, False
+    )
+    assert any(cmd[0] == "twine" for cmd in calls)
 
 
 def test_pip_tag_type_never_checks_pypi(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
