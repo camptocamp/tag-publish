@@ -178,7 +178,7 @@ def pypi_version_exists(name: str, version: str) -> bool:
     """
     url = f"https://pypi.org/pypi/{urllib.parse.quote(name, safe='')}/{urllib.parse.quote(version, safe='')}/json"
     try:
-        with urllib.request.urlopen(url, timeout=30) as response:  # noqa: S310 # nosec  # only our https URL
+        with urllib.request.urlopen(url, timeout=30) as response:  # nosec  # only our https URL
             return bool(response.status == 200)
     except urllib.error.HTTPError as exception:
         # A 404 is the normal answer for a version that is not published, and any other
