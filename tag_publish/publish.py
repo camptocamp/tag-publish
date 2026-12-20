@@ -1,6 +1,8 @@
+# Copyright (c) 2024-2026 Camptocamp.  All rights reserved.
+
 """The publishing functions."""
 
-import datetime
+import datetime as dt
 import json
 import os
 import re
@@ -229,7 +231,7 @@ def pip(
         if (cwd / "setup.py").exists():
             cmd = ["python3", "./setup.py", "egg_info", "--no-date"]
             cmd += (
-                ["--tag-build=dev" + datetime.datetime.now(tz=datetime.UTC).strftime("%Y%m%d%H%M%S")]
+                ["--tag-build=dev" + dt.datetime.now(tz=dt.UTC).strftime("%Y%m%d%H%M%S")]
                 if version_type in ("default_branch", "stabilization_branch", "rebuild")
                 else []
             )

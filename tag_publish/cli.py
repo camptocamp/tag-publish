@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (c) 2024-2026 Camptocamp.  All rights reserved.
+
 
 """The publish script."""
 

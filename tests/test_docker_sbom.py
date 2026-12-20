@@ -1,3 +1,5 @@
+# Copyright (c) 2024-2026 Camptocamp.  All rights reserved.
+
 """Test the Docker SBOM publishing."""
 
 import subprocess

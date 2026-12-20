@@ -1,3 +1,5 @@
+# Copyright (c) 2024-2026 Camptocamp.  All rights reserved.
+
 """Some utility functions for Docker images."""
 
 import subprocess  # nosec: B404

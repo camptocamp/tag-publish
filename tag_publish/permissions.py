@@ -1,3 +1,5 @@
+# Copyright (c) 2024-2026 Camptocamp.  All rights reserved.
+
 """
 Verify the permissions required by the publishing, dynamically.
 
@@ -61,9 +63,11 @@ def probe_oidc() -> tuple[Status, str]:
     if not request_url or not request_token:
         return (
             "missing",
-            "The ambient OIDC identity is not available, add the permission `id-token: write` to the "
-            "publishing job, see https://docs.github.com/en/actions/deployment"
-            "/security-hardening-your-deployments/about-security-hardening-with-openid-connect",
+            (
+                "The ambient OIDC identity is not available, add the permission `id-token: write` to the "
+                "publishing job, see https://docs.github.com/en/actions/deployment"
+                "/security-hardening-your-deployments/about-security-hardening-with-openid-connect"
+            ),
         )
     # The environment variable value contains a placeholder `??`, replaced the same way by the
     # official actions toolkit.
@@ -79,8 +83,10 @@ def probe_oidc() -> tuple[Status, str]:
     if status in (400, 401, 403):
         return (
             "missing",
-            f"The OIDC token request was refused with status {status}, the publishing job probably "
-            "misses the permission `id-token: write` or the OIDC is disabled on the repository",
+            (
+                f"The OIDC token request was refused with status {status}, the publishing job probably "
+                "misses the permission `id-token: write` or the OIDC is disabled on the repository"
+            ),
         )
     return "unknown", f"The OIDC token endpoint answered {status}, the check is inconclusive."
 
@@ -112,8 +118,10 @@ def probe_packages(path: str) -> tuple[Status, str]:
     if status != 200 or not isinstance(payload, dict):
         return (
             "unknown",
-            f"The permissions of the package '{path}' cannot be read (status {status}), it is probably "
-            "not created yet, the first push will confirm the `packages: write` permission",
+            (
+                f"The permissions of the package '{path}' cannot be read (status {status}), it is probably "
+                "not created yet, the first push will confirm the `packages: write` permission"
+            ),
         )
     actions = payload.get("actions")
     packages = payload.get("packages")
@@ -123,8 +131,10 @@ def probe_packages(path: str) -> tuple[Status, str]:
         return "ok", f"The package '{path}' can be written"
     return (
         "missing",
-        f"The token cannot push the package '{path}', add the permission `packages: write` to the "
-        "publishing job",
+        (
+            f"The token cannot push the package '{path}', add the permission `packages: write` to the "
+            "publishing job"
+        ),
     )
 
 
@@ -143,8 +153,10 @@ def probe_contents(github: tag_publish.GH) -> tuple[Status, str]:
         if error.response.status_code == 403:
             return (
                 "missing",
-                "The repository dispatch request was refused, add the permission `contents: write` "
-                "to the publishing job",
+                (
+                    "The repository dispatch request was refused, add the permission `contents: write` "
+                    "to the publishing job"
+                ),
             )
         if error.response.status_code == 422:
             return (
