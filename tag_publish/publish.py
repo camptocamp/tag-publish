@@ -10,6 +10,7 @@ import shutil
 import subprocess  # nosec
 import sys
 import tempfile
+import time
 import tomllib
 import urllib.error
 import urllib.parse
@@ -532,23 +533,47 @@ def docker(
     return True
 
 
+# The number of attempts of a `docker push` before giving up, and the delay in seconds
+# applied before each of the retries
+DOCKER_PUSH_ATTEMPTS = 3
+DOCKER_PUSH_RETRY_BACKOFF_SECONDS = (10, 30)
+
+
 def _docker_push(image: str) -> str:
     """
     Push a Docker image and return the digest of the pushed manifest.
+
+    The registries answer from time to time transient errors on `docker push`, for instance
+    `unknown blob` on GHCR when many runners push to the same repository in parallel. The push
+    is idempotent, so it is retried a few times with a backoff before being considered failed.
 
     Arguments:
         image: The image reference to push, host/name:tag
 
     """
-    result = subprocess.run(
-        ["docker", "push", image],
-        check=True,
-        capture_output=True,
-        text=True,
+    for attempt in range(1, DOCKER_PUSH_ATTEMPTS + 1):
+        result = subprocess.run(
+            ["docker", "push", image],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        # The output is also written on failure, with check=True the raised exception would
+        # prevent that and the error message of Docker would be lost
+        sys.stdout.write(result.stdout)
+        sys.stderr.write(result.stderr)
+        if result.returncode == 0:
+            return _extract_digest(result.stdout + result.stderr, f"docker push {image}", "digest")
+        if attempt < DOCKER_PUSH_ATTEMPTS:
+            print(
+                f"docker push {image} failed on the attempt {attempt} "
+                f"on {DOCKER_PUSH_ATTEMPTS}, retrying in "
+                f"{DOCKER_PUSH_RETRY_BACKOFF_SECONDS[attempt - 1]} s"
+            )
+            time.sleep(DOCKER_PUSH_RETRY_BACKOFF_SECONDS[attempt - 1])
+    raise subprocess.CalledProcessError(
+        result.returncode, ["docker", "push", image], result.stdout, result.stderr
     )
-    sys.stdout.write(result.stdout)
-    sys.stderr.write(result.stderr)
-    return _extract_digest(result.stdout + result.stderr, f"docker push {image}", "digest")
 
 
 def _extract_digest(output: str, source: str, label: str) -> str:
@@ -711,12 +736,14 @@ def helm(
                 return False
             push_result = subprocess.run(
                 ["helm", "push", chart_archive, f"oci://{oci_repository}"],
-                check=True,
+                check=False,
                 capture_output=True,
                 text=True,
             )
             sys.stdout.write(push_result.stdout)
             sys.stderr.write(push_result.stderr)
+            # Written before the check so that the output of Helm is not lost when it fails
+            push_result.check_returncode()
 
             if oci_config.get("sign", tag_publish.configuration.HELM_OCI_SIGN_DEFAULT):
                 chart_digest = _extract_digest(
