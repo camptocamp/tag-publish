@@ -1,3 +1,5 @@
+# Copyright (c) 2024-2026 Camptocamp.  All rights reserved.
+
 """
 Manage OpenID Connect (OIDC) token exchange for external services.
 

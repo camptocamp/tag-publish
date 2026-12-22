@@ -1,3 +1,5 @@
+# Copyright (c) 2024-2026 Camptocamp.  All rights reserved.
+
 """Test the dynamic verification of the publishing permissions."""
 
 import json
