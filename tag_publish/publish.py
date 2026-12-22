@@ -275,10 +275,19 @@ def pip(
             # rebuilds) can collide with already published files, especially when a new tag
             # resets the distance used to compute them, PyPI refuses then the upload with a
             # 400 File already exists, so we just consider the publication as done.
+            # The uploaded files are the built distributions, and the version argument of the
+            # publication of a branch is the branch name, so we check the versions of the
+            # built distributions, not the version argument.
             name = pypi_package_name(cwd)
-            if name is not None and pypi_version_exists(name, version):
+            built_versions = sorted(set(dist_versions(cwd)))
+            if (
+                name is not None
+                and built_versions
+                and all(pypi_version_exists(name, built_version) for built_version in built_versions)
+            ):
                 print(
-                    f"::notice::The version {version} of {name} is already published on PyPI, skipping the upload"
+                    f"::notice::The version {', '.join(built_versions)} of {name} is already published "
+                    f"on PyPI, skipping the upload"
                 )
                 print("::endgroup::")
                 return True
