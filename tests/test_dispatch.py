@@ -15,7 +15,7 @@ from tag_publish.lib import oidc
 from tag_publish.publish import docker
 
 if TYPE_CHECKING:
-    from tag_publish.configuration import Configuration, DockerImage, DockerRepository
+    from tag_publish.configuration import Configuration, Docker, DockerImage, DockerRepository
 
 _DIGEST = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 
@@ -115,6 +115,7 @@ def _run_docker(monkeypatch: pytest.MonkeyPatch, fail_push: bool) -> list[tag_pu
     published: list[tag_publish.PublishedPayload] = []
     docker(
         cast("DockerRepository", {"host": "ghcr.io"}),
+        cast("Docker", {}),
         "github",
         cast("DockerImage", {"name": "camptocamp/example", "sbom": False}),
         "latest",

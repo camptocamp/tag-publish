@@ -97,6 +97,24 @@
           "description": "Auto login to the GitHub Docker registry",
           "type": "boolean",
           "default": true
+        },
+        "push_attempts": {
+          "title": "Docker push attempts",
+          "description": "The number of attempts of a docker push before giving up, the push is retried on transient registry errors",
+          "type": "integer",
+          "default": 3,
+          "minimum": 1
+        },
+        "push_retry_backoff_seconds": {
+          "title": "Docker push retry backoff",
+          "description": "The delay in seconds applied before each retry of a docker push, the last value is repeated when there are more retries than values",
+          "type": "array",
+          "default": [10, 30],
+          "minItems": 1,
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          }
         }
       }
     },

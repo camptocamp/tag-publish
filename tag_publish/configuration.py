@@ -107,6 +107,16 @@ r""" Default value of the field path 'Docker latest' """
 
 
 
+DOCKER_PUSH_ATTEMPTS_DEFAULT = 3
+r""" Default value of the field path 'Docker push_attempts' """
+
+
+
+DOCKER_PUSH_RETRY_BACKOFF_DEFAULT = [10, 30]
+r""" Default value of the field path 'Docker push_retry_backoff_seconds' """
+
+
+
 DOCKER_REPOSITORY_DEFAULT = {'github': {'host': 'ghcr.io', 'versions_type': ['tag', 'default_branch', 'stabilization_branch', 'rebuild']}}
 r""" Default value of the field path 'Docker repository' """
 
@@ -189,6 +199,28 @@ class Docker(TypedDict, total=False):
     Auto login to the GitHub Docker registry
 
     default: True
+    """
+
+    push_attempts: int
+    r"""
+    Docker push attempts.
+
+    The number of attempts of a docker push before giving up, the push is retried on transient registry errors
+
+    default: 3
+    minimum: 1
+    """
+
+    push_retry_backoff_seconds: list["_DockerPushRetryBackoffItem"]
+    r"""
+    Docker push retry backoff.
+
+    The delay in seconds applied before each retry of a docker push, the last value is repeated when there are more retries than values
+
+    default:
+      - 10
+      - 30
+    minItems: 1
     """
 
 
@@ -670,6 +702,11 @@ class VersionTransform(TypedDict, total=False):
 
     default: \1
     """
+
+
+
+_DockerPushRetryBackoffItem = int
+r""" minimum: 0 """
 
 
 
