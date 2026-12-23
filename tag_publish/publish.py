@@ -429,6 +429,7 @@ def node(
 
 def docker(
     config: tag_publish.configuration.DockerRepository,
+    docker_config: tag_publish.configuration.Docker,
     name: str,
     image_config: tag_publish.configuration.DockerImage,
     tag_src: str,
@@ -447,6 +448,7 @@ def docker(
 
     Arguments:
         config: The publishing config
+        docker_config: The Docker part of the publishing configuration
         name: The repository name, just used to print messages
         image_config: The image config
         tag_src: The source tag (usually latest)
@@ -513,7 +515,7 @@ def docker(
 
         images_by_digest = []
         for image, payload in zip(new_images_full, pending, strict=True):
-            digest = _docker_push(image)
+            digest = _docker_push(image, docker_config)
             images_by_digest.append(f"{image.rsplit(':', 1)[0]}@{digest}")
             # The published artifacts are used for the repository dispatch event, then only the
             # images that are effectively pushed should be listed.
@@ -533,13 +535,7 @@ def docker(
     return True
 
 
-# The number of attempts of a `docker push` before giving up, and the delay in seconds
-# applied before each of the retries
-DOCKER_PUSH_ATTEMPTS = 3
-DOCKER_PUSH_RETRY_BACKOFF_SECONDS = (10, 30)
-
-
-def _docker_push(image: str) -> str:
+def _docker_push(image: str, docker_config: tag_publish.configuration.Docker) -> str:
     """
     Push a Docker image and return the digest of the pushed manifest.
 
@@ -549,9 +545,19 @@ def _docker_push(image: str) -> str:
 
     Arguments:
         image: The image reference to push, host/name:tag
+        docker_config: The Docker part of the publishing configuration
 
     """
-    for attempt in range(1, DOCKER_PUSH_ATTEMPTS + 1):
+    attempts = max(
+        1, docker_config.get("push_attempts", tag_publish.configuration.DOCKER_PUSH_ATTEMPTS_DEFAULT)
+    )
+    backoff = docker_config.get(
+        "push_retry_backoff_seconds",
+        tag_publish.configuration.DOCKER_PUSH_RETRY_BACKOFF_DEFAULT,
+    ) or [0]
+    attempt = 0
+    while True:
+        attempt += 1
         result = subprocess.run(
             ["docker", "push", image],
             check=False,
@@ -564,16 +570,15 @@ def _docker_push(image: str) -> str:
         sys.stderr.write(result.stderr)
         if result.returncode == 0:
             return _extract_digest(result.stdout + result.stderr, f"docker push {image}", "digest")
-        if attempt < DOCKER_PUSH_ATTEMPTS:
-            print(
-                f"docker push {image} failed on the attempt {attempt} "
-                f"on {DOCKER_PUSH_ATTEMPTS}, retrying in "
-                f"{DOCKER_PUSH_RETRY_BACKOFF_SECONDS[attempt - 1]} s"
+        if attempt >= attempts:
+            raise subprocess.CalledProcessError(
+                result.returncode, ["docker", "push", image], result.stdout, result.stderr
             )
-            time.sleep(DOCKER_PUSH_RETRY_BACKOFF_SECONDS[attempt - 1])
-    raise subprocess.CalledProcessError(
-        result.returncode, ["docker", "push", image], result.stdout, result.stderr
-    )
+        # The index is clamped on the last delay so that no combination of a number of attempts
+        # greater than the number of delays can raise an IndexError
+        delay = backoff[min(attempt - 1, len(backoff) - 1)]
+        print(f"docker push {image} failed on the attempt {attempt} on {attempts}, retrying in {delay} s")
+        time.sleep(delay)
 
 
 def _extract_digest(output: str, source: str, label: str) -> str:

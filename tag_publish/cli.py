@@ -456,6 +456,7 @@ def _handle_docker_publish(
                                 else:
                                     success &= tag_publish.publish.docker(
                                         conf,
+                                        docker_config,
                                         name,
                                         image_conf,
                                         tag_src,

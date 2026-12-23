@@ -8,7 +8,7 @@ from typing import cast
 import pytest
 
 import tag_publish
-from tag_publish.configuration import DockerImage, DockerRepository
+from tag_publish.configuration import Docker, DockerImage, DockerRepository
 from tag_publish.publish import docker
 
 _DIGEST = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
@@ -41,6 +41,7 @@ def _run_docker(monkeypatch: pytest.MonkeyPatch, image_config: DockerImage) -> C
     images_full: list[str] = []
     success = docker(
         cast("DockerRepository", {"host": "ghcr.io"}),
+        cast("Docker", {}),
         "github",
         image_config,
         "latest",

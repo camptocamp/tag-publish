@@ -34,6 +34,9 @@ _Tag Publish configuration file (.github/publish.yaml)_
       - <a id="definitions/docker/properties/repository/additionalProperties/properties/versions_type"></a>**`versions_type`** _(array)_: The kind or version that should be published, tag, branch or value of the --version argument of the tag-publish script. Default: `["tag", "default_branch", "stabilization_branch", "rebuild", "feature_branch", "pull_request"]`.
         - <a id="definitions/docker/properties/repository/additionalProperties/properties/versions_type/items"></a>**Items** _(string)_
   - <a id="definitions/docker/properties/github_oidc_login"></a>**`github_oidc_login`** _(boolean)_: Auto login to the GitHub Docker registry. Default: `true`.
+  - <a id="definitions/docker/properties/push_attempts"></a>**`push_attempts`** _(integer)_: The number of attempts of a docker push before giving up, the push is retried on transient registry errors. Minimum: `1`. Default: `3`.
+  - <a id="definitions/docker/properties/push_retry_backoff_seconds"></a>**`push_retry_backoff_seconds`** _(array)_: The delay in seconds applied before each retry of a docker push, the last value is repeated when there are more retries than values. Length must be at least 1. Default: `[10, 30]`.
+    - <a id="definitions/docker/properties/push_retry_backoff_seconds/items"></a>**Items** _(integer)_: Minimum: `0`.
 - <a id="definitions/pypi"></a>**`pypi`** _(object)_: Configuration to publish on pypi. Cannot contain additional properties.
   - <a id="definitions/pypi/properties/packages"></a>**`packages`** _(array)_: The configuration of packages that will be published.
     - <a id="definitions/pypi/properties/packages/items"></a>**Items** _(object)_: The configuration of package that will be published. Cannot contain additional properties.
